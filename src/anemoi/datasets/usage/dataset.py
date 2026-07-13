@@ -317,6 +317,12 @@ class Dataset(ABC, Sized):
             rolling_average = kwargs.pop("rolling_average")
             return RollingAverage(self, rolling_average)._subset(**kwargs).mutate()
 
+        if "reaccumulate" in kwargs:
+            Reaccumulate = self.usage_factory_load("Reaccumulate")
+
+            reaccumulate = kwargs.pop("reaccumulate")
+            return Reaccumulate(self, reaccumulate)._subset(**kwargs).mutate()
+
         # Keep last
         if "shuffle" in kwargs:
             Subset = self.usage_factory_load("Subset")
