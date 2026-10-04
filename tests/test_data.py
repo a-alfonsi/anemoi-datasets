@@ -1531,6 +1531,30 @@ def test_rolling_average() -> None:
     assert np.abs(diff).max() < 1e-5
 
 
+def mark_accumulation(root, variables, period):
+    metadata = dict(root.attrs["variables_metadata"])
+    for variable in variables:
+        metadata[variable] = {"process": "accumulation", "period": ("0h", period)}
+    root.attrs["variables_metadata"] = metadata
+
+
+def test_reaccumulate() -> None:
+    root = create_zarr(vars="ab", frequency=datetime.timedelta(hours=1))
+    mark_accumulation(root, ["a"], "1h")
+    initial = open_dataset(root)
+    ds = open_dataset(root, reaccumulate={"period": "6h", "variables": ["a"]})
+
+    assert ds.shape == (365 * 4 - 1, 1, 1, 10)
+    assert ds.frequency == datetime.timedelta(hours=6)
+    assert ds.variables == ["a"]
+    assert ds.dates[0].astype(object) == datetime.datetime(2021, 1, 1, 6)
+
+    diff = ds[0] - initial[1:7, [0]].sum(axis=0)
+    assert np.abs(diff).max() < 1e-5
+    assert ds.variables_metadata["a"]["process"] == "accumulation"
+    assert ds.variables_metadata["a"]["period"] == ("0h", "6h")
+
+
 @mockup_open_zarr
 def test_invalid_trim_edge() -> None:
     """Test that exception raised when attempting to trim a 1D dataset"""
